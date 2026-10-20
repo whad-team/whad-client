@@ -1,12 +1,12 @@
 Getting started
 ===============
 
-WirelessHART protocol is based on IEEE 802.15.4 (TSCH mode) and therefore relies on our Dot15d4 domain.
+WirelessHART protocol is based on IEEE 802.15.4 (TSCH mode) and therefore relies on Dot15d4 domain.
 
 Sniffing packets
 ----------------
 
-Sniffing WirelessHART packets is possible thanks to our dedicated :class:`whad.wihart.connector.Sniffer` class. The following code permits to capture WirelessHART packets on a cahnnel 11 :
+Sniffing WirelessHART packets is possible thanks to our dedicated :class:`whad.wihart.connector.Sniffer` class. The following code permits to capture WirelessHART packets on channel 11 :
 
 .. code-block:: python
 
@@ -43,6 +43,7 @@ and enabling TSCH synchronisation, is then done automatically by the sniffer
 when it processes that advertisement : you do not configure any of it manually.
 
 Once synchronised, iterating over :meth:`sniff` follows the hopping schedule:
+
 
 
 .. code-block:: python
