@@ -708,6 +708,19 @@ class Dot15d4Domain(Registry):
         return Dot15d4Domain.build('set_chm', self.proto_version,
             channel_map=channel_map
         )
+
+    def create_set_network_key(self, key:bytes) -> HubMessage:
+        """Create a network key in the dongle's firmware 
+        :param key: network key to save
+        :type key: bytes
+        :return: instance of SetNetworkKey
+        """
+        if self.proto_version < 3:
+            logger.warning("[core::hub::dot15d4] TSCH mode not supported by this hardware !")
+            
+        return Dot15d4Domain.build('set_nwk_key', self.proto_version,
+            key=key
+            )
         
 @pb_bind(ProtocolHub, name="wihart", version=3)
 class WirelessHartDomain(Dot15d4Domain):
