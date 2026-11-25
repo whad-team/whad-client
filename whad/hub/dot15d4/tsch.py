@@ -3,7 +3,7 @@
 from whad.protocol.whad_pb2 import Message
 #from whad.protocol.dot15d4.dot15d4_pb2 import StartCmd, StopCmd
 #from whad.hub.events import JammedEvt
-from ..message import pb_bind, PbFieldInt, PbFieldBool, PbMessageWrapper
+from ..message import pb_bind, PbFieldInt, PbFieldBool, PbMessageWrapper, PbFieldBytes
 from . import Dot15d4Domain
 
 
@@ -57,3 +57,8 @@ class SetChannelMap(PbMessageWrapper):
     """Dot15d4 channel map selection in TSCH mode
     """
     channel_map = PbFieldInt('dot15d4.set_chm.channel_map')
+
+@pb_bind(Dot15d4Domain, 'set_nwk_key', 3)
+class SetNetworkKey(PbMessageWrapper):
+    """Dot15d4 network key in TSCH mode"""
+    key=PbFieldBytes('dot15d4.set_nwk_key.key')
