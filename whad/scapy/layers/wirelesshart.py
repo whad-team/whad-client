@@ -263,7 +263,7 @@ class WirelessHart_Dust_Publish_Payload(Packet):
         IntField("period_ms", None),
         XByteField("unknown1", None),
         XByteField("unknown2", None),
-        ShortField("value", None),
+        ShortField("temperature", None), # / 10 -> val en deg celcius
     ]
 
     def extract_padding(self, s):
@@ -1036,7 +1036,19 @@ class WirelessHart_Dust_Device_Health_Response(WirelessHart_Command_Payload):
         XStrField("data", b""),
     ]
 
-
+class WirelessHart_Dust_Command_RSSI_Report(WirelessHart_Command_Payload):
+    name = "Dust Device RSSI report"
+    fields_desc = [
+        ByteField("status", None),
+        XShortEnumField("expanded_device_type", None, EXPANDED_DEVICE_TYPES),
+        ] + [
+        f for ch in range(1, 16) 
+            for f in (
+                SignedByteField(f"RSSI_ch{ch}", None),
+                ShortField(f"tx_ch{ch}", None),
+                ShortField(f"Nack_ch{ch}", None),
+            )
+        ]
 
 
 
@@ -1133,6 +1145,8 @@ bind_layers(WirelessHart_Command_Response_Hdr, WirelessHart_Dust_Write_Flags_Res
 
 bind_layers(WirelessHart_Command_Request_Hdr, WirelessHart_Dust_Vendor_Request, command_number=0xfc03)
 bind_layers(WirelessHart_Command_Response_Hdr, WirelessHart_Dust_Device_Health_Response, command_number=0xfc03)
+
+bind_layers(WirelessHart_Command_Response_Hdr, WirelessHart_Dust_Command_RSSI_Report, command_number=0xfc25)
 
 # Monkey patch to add Wireless Hart support in Dot15d4 layer
 old_guess_payload_class = Dot15d4Data.guess_payload_class
