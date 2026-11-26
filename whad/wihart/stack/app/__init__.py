@@ -10,7 +10,7 @@ from whad.dot15d4.stack.manager import Dot15d4Manager
 from whad.dot15d4.stack.service import Dot15d4Service
 
 from whad.hub.dot15d4 import LinkOptions, LinkType
-from whad.scapy.layers.wirelesshart import Neighbor_Signal_Level, WirelessHart_Command_Request_Hdr, WirelessHart_Command_Response_Hdr, WirelessHart_DataLink_Acknowledgement, WirelessHart_DataLink_Hdr, WirelessHart_Network_Hdr, WirelessHart_Network_Security_SubLayer_Hdr, WirelessHart_Read_Packet_TTL_Response, WirelessHart_Read_Wireless_Device_Capabilities_Request, WirelessHart_Read_Wireless_Device_Capabilities_Response, WirelessHart_Read_Wireless_Module_Revision_Request, WirelessHart_Read_Wireless_Module_Revision_Response, WirelessHart_Report_Neighbor_Signal_Level_Command_Response, WirelessHart_Transport_Layer_Hdr, WirelessHart_Add_Link_Request, WirelessHart_Add_Link_Response, WirelessHart_Vendor_Specific_Dust_Networks_Ping_Request, WirelessHart_Vendor_Specific_Dust_Networks_Ping_Response, WirelessHart_Write_CCA_Mode_Request, WirelessHart_Write_CCA_Mode_Response, WirelessHart_Write_Device_Nickname_Request, WirelessHart_Write_Device_Nickname_Response, WirelessHart_Write_Modify_Route_Request, WirelessHart_Write_Modify_Route_Response, WirelessHart_Write_Modify_Session_Command_Request, WirelessHart_Write_Modify_Session_Command_Response, WirelessHart_Write_Modify_Superframe_Request, WirelessHart_Write_Modify_Superframe_Response, WirelessHart_Write_Neighbor_Property_Flag_Request, WirelessHart_Write_Neighbor_Property_Flag_Response, WirelessHart_Write_Network_Key_Response, WirelessHart_Write_RTC_Time_Mapping_Request, WirelessHart_Write_RTC_Time_Mapping_Response, WirelessHart_Write_Timer_Interval_Request, WirelessHart_Write_Timer_Interval_Response, WirelessHart_Write_Timetable_Request, WirelessHart_Write_Timetable_Response
+from whad.scapy.layers.wirelesshart import Neighbor_Signal_Level, WirelessHart_Command_Request_Hdr, WirelessHart_Command_Response_Hdr, WirelessHart_DataLink_Acknowledgement, WirelessHart_DataLink_Hdr, WirelessHart_Dust_Stack_identifier_Request, WirelessHart_Dust_Stack_identifier_Response, WirelessHart_Dust_Unlock_Request, WirelessHart_Dust_Unlock_Response, WirelessHart_Dust_Write_Flags_Request, WirelessHart_Dust_Write_Flags_Response, WirelessHart_Dust_device_Identifier_Request, WirelessHart_Dust_device_Identifier_Response, WirelessHart_Network_Hdr, WirelessHart_Network_Security_SubLayer_Hdr, WirelessHart_Read_Packet_TTL_Response, WirelessHart_Read_Wireless_Device_Capabilities_Request, WirelessHart_Read_Wireless_Device_Capabilities_Response, WirelessHart_Read_Wireless_Module_Revision_Request, WirelessHart_Read_Wireless_Module_Revision_Response, WirelessHart_Report_Neighbor_Signal_Level_Command_Response, WirelessHart_Transport_Layer_Hdr, WirelessHart_Add_Link_Request, WirelessHart_Add_Link_Response, WirelessHart_Vendor_Specific_Dust_Networks_Ping_Request, WirelessHart_Vendor_Specific_Dust_Networks_Ping_Response, WirelessHart_Write_CCA_Mode_Request, WirelessHart_Write_CCA_Mode_Response, WirelessHart_Write_Device_Nickname_Request, WirelessHart_Write_Device_Nickname_Response, WirelessHart_Write_Modify_Route_Request, WirelessHart_Write_Modify_Route_Response, WirelessHart_Write_Modify_Session_Command_Request, WirelessHart_Write_Modify_Session_Command_Response, WirelessHart_Write_Modify_Superframe_Request, WirelessHart_Write_Modify_Superframe_Response, WirelessHart_Write_Neighbor_Property_Flag_Request, WirelessHart_Write_Neighbor_Property_Flag_Response, WirelessHart_Write_Network_Key_Response, WirelessHart_Write_RTC_Time_Mapping_Request, WirelessHart_Write_RTC_Time_Mapping_Response, WirelessHart_Write_Timer_Interval_Request, WirelessHart_Write_Timer_Interval_Response, WirelessHart_Write_Timetable_Request, WirelessHart_Write_Timetable_Response
 from scapy.layers.dot15d4 import Dot15d4Data, Dot15d4FCS
 from whad.wihart.crypto import WirelessHartNetworkLayerCryptoManager, compute_dlmic
 from whad.wihart.exceptions import MissingCryptographicMaterial
@@ -49,10 +49,43 @@ class WihartApplicationManager(Dot15d4Manager):
     def on_ack(self, pdu:Packet):
         self.get_service("management").add_packet_to_queue(pdu)
 
+
+    def _resolve_next_hop(self, nwk_dest, graph=None, link_type=LinkType.NORMAL, link_options=LinkOptions.TRANSMIT):
+        routing = self.get_layer('nwk').state.routing
+
+        network = self.get_layer('dll').state.network
+
+        src = self.get_layer('nwk').state.nickname 
+
+        def has_link(hop):
+            try:
+                return network.get_link(src, hop, link_type=link_type,
+                                        options=link_options) is not None
+            except Exception:
+                return False
+
+        gid = graph if graph is not None else routing.graph_for_dest(nwk_dest)
+        candidates = []
+        if nwk_dest in routing.neighbors:
+            candidates.append(nwk_dest)
+        if gid is not None:
+            candidates += routing.graphs.get(gid, [])
+        candidates += [n.nickname for n in routing.neighbors.values() if n.has_tx_link]
+        candidates+= list(routing.neighbors.keys())
+
+        seen = set()
+        for hop in candidates:
+            if hop in seen:
+                continue
+            seen.add(hop)
+            if has_link(hop):
+                return hop
+        return None
+
     def _build_frame(
             self, 
-            dst: int, 
-            commands: list, 
+            dst: int = None, 
+            commands: list = None, 
             spoofed_src: int = 0x0001, 
             graph: int = 0x0001, 
             link_type: int = LinkType.NORMAL,
@@ -72,6 +105,12 @@ class WihartApplicationManager(Dot15d4Manager):
         dll = self.get_layer('dll')
         network = dll.state.network
         encryptor = self.get_layer('nwk').state.encryptor
+
+        if dst is None:
+            if first_route_segment : 
+                dst = first_route_segment[0]
+            else:
+                dst = self._resolve_next_hop(nwk_dest, graph, link_type, link_options)
 
         if asn_to_send  is None:
             asn_to_send = dll.get_asn_to_send(spoofed_src, dst, link_type=link_type,
@@ -182,17 +221,10 @@ class WihartApplicationManager(Dot15d4Manager):
         self.send('nwk', frame, tag='tx', asn=asn)
 
     def send_join(self):
-        # TODO je ferai en sorte que ce soit des données directement recupéré depuis le reseau plus tard
-        req = WirelessHart_Command_Response_Hdr(command_number=0x313, len=7) / \
-            WirelessHart_Report_Neighbor_Signal_Level_Command_Response(
-            status=0,
-            neighbor_table_index=0,
-            neighbor_entries_number=1,
-            neighbors_number=1
-        )/Neighbor_Signal_Level(nickname=1, rsl=-33)
         src = self.get_layer('nwk').state.mac_addr
-        dst = 0x1
+        dst = self.get_layer('nwk').state.routing.get_neighbor()
         asn_to_send = self.get_layer('dll').get_asn_to_send(dst, 0xffff, LinkType.JOIN, LinkOptions.RECEIVE)
+        req = self._build_neighbor_report()
         frame, asn = self._build_frame(
             dst=dst, commands=[req], spoofed_src=src, graph=0x0,
             nwk_src_addr=src, nwk_dest_addr=0xf980,
@@ -211,6 +243,13 @@ class WihartApplicationManager(Dot15d4Manager):
         transport = req_pdu[WirelessHart_Transport_Layer_Hdr]
         tr = req_pdu.tr_seq_num
         nickname = self.get_layer('nwk').state.nickname
+        first_hop = self._resolve_next_hop(0xf980, graph=None, link_type=LinkType.NORMAL, link_options=LinkOptions.TRANSMIT)
+
+        if first_hop is None:
+            print("respond_to_request: no next hop available to reach 0xf980")
+            return False
+
+        
 
         responses = []
         for cmd in transport.commands:
@@ -222,15 +261,14 @@ class WihartApplicationManager(Dot15d4Manager):
         print("cmds:", [hex(c.command_number) for c in transport.commands],
       "-> responses:", len(responses))
 
-        dst = 0x1
         try:
             asn = self.get_layer('dll').get_asn_to_send(
-            nickname, dst, LinkType.NORMAL, LinkOptions.TRANSMIT)
+            nickname, first_hop, LinkType.NORMAL, LinkOptions.TRANSMIT)
         except Exception as e:
-            print(f"No link found for nickname={nickname}, dst={dst}, Normal in Transmit  -> set to join receive")
+            print(f"No link found for nickname={nickname}, dst={first_hop}, Normal in Transmit  -> set to join receive")
             return False
         frame, asn = self._build_frame(
-            dst=dst, commands=responses, spoofed_src=nickname,
+            dst=first_hop, commands=responses, spoofed_src=nickname,
             nwk_src_addr=nickname, nwk_dest_addr=0xf980, graph=0x0,
             first_src_route_segment=0, use_well_known_key=False,
             response=1, acknowledged=1, tr_seq_num=tr, 
@@ -241,6 +279,21 @@ class WihartApplicationManager(Dot15d4Manager):
     def wrap_resp(self, command_number, payload):
         return WirelessHart_Command_Response_Hdr(
             command_number=command_number, len=len(bytes(payload))) / payload
+
+
+    def _build_neighbor_report(self):
+        neighbors = list(self.get_layer('nwk').state.routing.neighbors.values())
+        payload = WirelessHart_Report_Neighbor_Signal_Level_Command_Response(
+            status=0,
+            neighbor_table_index=0,
+            neighbor_entries_number=len(neighbors),
+            neighbors_number=len(neighbors),
+        )
+        for n in neighbors:
+            payload /= Neighbor_Signal_Level(
+                nickname=n.nickname,
+                rsl=n.rssi if n.rssi is not None else -33)
+        return self.wrap_resp(0x313, payload)
 
     def _build_command_response(self, cmd):
 
@@ -383,6 +436,53 @@ class WihartApplicationManager(Dot15d4Manager):
                     number_of_timetables_remaining=0
                 ))
 
+        if WirelessHart_Dust_Unlock_Request in cmd:
+            c = cmd[WirelessHart_Dust_Unlock_Request]
+            return self.wrap_resp(0xfc15,
+                WirelessHart_Dust_Unlock_Response(
+                    status=0,
+                    expanded_device_type=c.expanded_device_type,
+                    magic_number=c.magic_number,
+                    f_unlock=c.f_unlock,
+                ))
+
+        if WirelessHart_Dust_device_Identifier_Request in cmd:
+            c = cmd[WirelessHart_Dust_device_Identifier_Request]
+            return self.wrap_resp(0xfc06,
+                WirelessHart_Dust_device_Identifier_Response(
+                    status=0,
+                    expanded_device_type=c.expanded_device_type,
+                    app_id=3,
+                    hardware_id=3,
+                    version_major=1,
+                    version_minor=2,
+                    version_patch=0,
+                    version_build=60,
+                    data=b"1001020100050004",
+                ))
+
+        if WirelessHart_Dust_Stack_identifier_Request in cmd:
+            c = cmd[WirelessHart_Dust_Stack_identifier_Request]
+            return self.wrap_resp(0xfc23,
+                WirelessHart_Dust_Stack_identifier_Response(
+                    status=0,
+                    expanded_device_type=c.expanded_device_type,
+                    version_major=1,
+                    version_minor=2,
+                    version_patch=0,
+                    version_build=2,
+                    flags=1
+                ))
+
+        if WirelessHart_Dust_Write_Flags_Request in cmd:
+            c = cmd[WirelessHart_Dust_Write_Flags_Request]
+            return self.wrap_resp(0xfc27, 
+                WirelessHart_Dust_Write_Flags_Response(
+                    status=0,
+                    expanded_device_type=c.expanded_device_type,
+                    flags=c.flags
+                ))
+
 
         if WirelessHart_Vendor_Specific_Dust_Networks_Ping_Request in cmd:
             return self.wrap_resp(0xfc05, WirelessHart_Vendor_Specific_Dust_Networks_Ping_Response(
@@ -405,7 +505,7 @@ class WihartApplicationManager(Dot15d4Manager):
                 WirelessHart_Command_Response_Hdr(command_number=0x3c2, len=3)/\
                 WirelessHart_Write_Device_Nickname_Response(status=0, nickname=nickname)
                  
-            dst = 0x1
+            dst = nwk_layer.state.routing.get_neighbor()
             asn_to_send = self.get_layer('dll').get_asn_to_send(dst, 0xffff, LinkType.JOIN, LinkOptions.RECEIVE)
             frame, asn = self._build_frame(
                 dst=dst, commands=[resp], spoofed_src=nwk_layer.state.nickname, graph=0x0,
@@ -466,6 +566,7 @@ class WihartApplicationManager(Dot15d4Manager):
         print(pdu.metadata)
         pdu.show()
         dll = self.get_layer('dll')
+        nwk = self.get_layer('nwk')
         for cmd in transport.commands:
             if WirelessHart_Add_Link_Request in cmd:
                 c = cmd[WirelessHart_Add_Link_Request]
@@ -477,6 +578,13 @@ class WihartApplicationManager(Dot15d4Manager):
                     neighbor=c.neighbor_nickname if c.link_type==LinkType.NORMAL else 0xffff, 
                     options=LinkOptions.TRANSMIT if c.transmit else LinkOptions.RECEIVE if c.receive else LinkOptions.SHARED, 
                     link_type=c.link_type
+                )
+            if WirelessHart_Write_Modify_Route_Request in cmd : 
+                c = cmd[WirelessHart_Write_Modify_Route_Request]
+                nwk.state.routing.add_route(
+                    c.route_id,
+                    c.destination_nickname,
+                    c.graph_id
                 )
         if pdu.nwk_src_addr == 0xf980 and transport.response == 0 and self.get_layer('nwk').state.state >= JoinState.NEGOT2:
             self.respond_to_request(pdu)

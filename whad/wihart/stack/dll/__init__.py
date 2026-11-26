@@ -38,10 +38,14 @@ class WihartDLLManagementService(WihartDLLService):
 
         adv = pkt[WirelessHart_DataLink_Advertisement]
 
+        neighbor = pkt.src_addr
+
         if network is not None:
             network.panid = pkt.dest_panid
 
         try:
+            routing = self.manager.get_layer('nwk').state.routing
+            routing.add_neighbor(neighbor, is_time_source=False, rssi=pkt.metadata.rssi)
             self.manager.set_channel_map(adv.channel_map)
 
             probable_offset = 0
@@ -71,7 +75,7 @@ class WihartDLLManagementService(WihartDLLService):
 
                     self.manager.add_link(
                         superframe_id=superframe.superframe_id,
-                        source=pkt.src_addr if hasattr(pkt, 'src_addr') else 0x0001,
+                        source=neighbor,
                         time_slot=link.link_join_slot,
                         channel_offset=link.link_channel_offset,
                         neighbor=0xFFFF,
@@ -82,7 +86,7 @@ class WihartDLLManagementService(WihartDLLService):
             if smallest_superframe is not None:
                 self.manager.add_link(
                     superframe_id=smallest_superframe[0],
-                    source=0x0001,
+                    source=neighbor,
                     time_slot=0,
                     channel_offset=probable_offset,
                     neighbor=0xFFFF,
