@@ -35,7 +35,8 @@ class WirelessHartNetworkLayerCryptoManager:
         self.nonce = None
         self.auth = None
 
-    def generateNonce(self, pkt):
+    def generateNonce(self, pkt, counter=None):
+        counter = pkt.counter if counter is None else counter
         if pkt.security_types == 1:
             if pkt.nwk_src_addr == 0xf980:
                 addr = pkt.nwk_dest_addr
@@ -43,17 +44,12 @@ class WirelessHartNetworkLayerCryptoManager:
             else:
                 addr = pkt.nwk_src_addr
                 start_byte = b"\x00"
-            nonce = start_byte + pack('>I', pkt.counter) + pack('>Q', addr)
 
         else:
             addr = pkt.nwk_src_addr
             start_byte = b"\x00"
-            counter = pkt.counter
-            '''
-            if pkt.nwk_mic == 0x5e1e025c:
-                counter = (((3 + 128 - pkt.counter) & 0xFFFFFF) << 8) | pkt.counter
-            '''
-            nonce = start_byte + pack('>I', counter) + pack('>Q', addr)
+            #counter = pkt.counter
+        nonce = start_byte + pack('>I', counter) + pack('>Q', addr)
 
         return nonce
     
@@ -161,6 +157,8 @@ class Peer:
         self._nonce = nonce & 0xFFFFFFFF
         
     def set_short_nonce_counter(self, counter):
+        if counter < (self._nonce &0xff):
+            self._nonce += 0x100
         self._nonce = (self._nonce & 0xffffff00) | counter
         
     def increment_nonce(self):
