@@ -26,7 +26,7 @@ class Link:
         return self.time_slot == other.time_slot and self.channel_offset == other.channel_offset
 
     def __repr__(self) -> str:
-        return (f"Link(slot={self.time_slot}, offset={self.channel_offset}, "
+        return (f"Link(slot={self.time_slot}, src={self.source}, neighbor={self.neighbor}, offset={self.channel_offset}, "
                 f"type={self.link_type.name}, options={self.options.name})")
 
     def to_dict(self) -> Dict:
