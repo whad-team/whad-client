@@ -47,7 +47,7 @@ class Injector(Dot15d4Injector):
         current_asn = self.network.asn
         result = self.network.get_link(src, dst, link_type=link_type, options=link_options)
         if result is None:
-            raise Exception(f"No link found for src={dst}, dst=0xFFFF, link_type={link_type}, link_options={link_options}")  
+            raise Exception(f"No link found for src={src}, dst={dst}, link_type={link_type}, link_options={link_options}")  
         sf, link = result
         # If the current ASN is greater than the link's time slot, we need to force the next superframe to ensure the packet is sent in the correct time slot.
         if (current_asn % sf.number_of_slots) > link.time_slot:
@@ -84,14 +84,21 @@ class Injector(Dot15d4Injector):
             key = self.__encryptor.get_broadcast_session_key(0xf980, 0xffff)
             peer = self.__encryptor.get_broadcast_peer(0xf980, 0xffff)
             target_nwk_dst = 0xffff
-            nonce_counter = (peer.get_nonce_counter() + 1) % 256 if peer else 1
+            if peer: 
+                peer.increment_nonce()
+                nonce_counter =peer.get_nonce_counter() 
+            else :
+                nonce_counter = 1
+            dst=0xffff
+            print(f"nonce={nonce_counter}")
         else:
             target_nwk_dst = nwk_dest_addr if nwk_dest_addr is not None else dst
             key = self.__encryptor.get_unicast_session_key(0xf980, dst)
             peer = self.__encryptor.get_unicast_peer(0xf980, dst)
             if peer:
+                print("<> <> peer found!! <> <> ")
                 peer.increment_nonce()
-                nonce_counter = peer.get_nonce_counter() % 256
+                nonce_counter = peer.get_nonce_counter()
             else:
                 nonce_counter = 1
 
@@ -122,7 +129,7 @@ class Injector(Dot15d4Injector):
             network_layer.first_route_segment = first_route_segment
 
         security_sub_layer = WirelessHart_Network_Security_SubLayer_Hdr(
-            security_types=0, counter=nonce_counter, nwk_mic=0
+            security_types=0, counter=nonce_counter%256, nwk_mic=0
         )
         
         data_link_layer = WirelessHart_DataLink_Hdr(
@@ -143,7 +150,7 @@ class Injector(Dot15d4Injector):
 
         packet = dot15d4_fcs / dot15d4_data / data_link_layer / network_layer / security_sub_layer / transport_layer
         manager = WirelessHartNetworkLayerCryptoManager(key)
-        manager.nonce = manager.generateNonce(packet)
+        manager.nonce = manager.generateNonce(packet, nonce_counter)
         
         security_sub_layer.nonce = 0x0
         packet = dot15d4_fcs / dot15d4_data / data_link_layer / network_layer / security_sub_layer / transport_layer
@@ -151,7 +158,7 @@ class Injector(Dot15d4Injector):
         enciphered, nwk_mic = manager.encrypt(bytes(transport_layer), manager.generateAuth(packet))
         
         security_sub_layer.nwk_mic = int.from_bytes(nwk_mic)
-        security_sub_layer.counter = nonce_counter
+        security_sub_layer.counter = nonce_counter % 256
         network_layer.ttl = 126
         
         packet = dot15d4_fcs / dot15d4_data / data_link_layer / network_layer / security_sub_layer / enciphered
@@ -301,5 +308,5 @@ class Injector(Dot15d4Injector):
         return self._send_wihart_frame(
             dst=dst, commands=[cmd], spoofed_src=src, graph=graph,
             link_type=LinkType.BROADCAST, link_options=LinkOptions.RECEIVE,
-            is_broadcast_crypto=True, asn_offset=200
+            is_broadcast_crypto=True, asn_offset=200, nwk_dest_addr=0xffff
         )
