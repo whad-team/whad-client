@@ -219,7 +219,7 @@ class WiHARTattackApp(CommandLineDeviceSink):
         dst = int(input("Packet detination (hex) >"))
         duration= int(input("Suspend duration >"))
         print("[*] Injecting suspend command...")
-        self._inject(self.injector.mass_de_authetication_packet(dst, duration))
+        self._inject(self.injector.mass_de_authetication_packet, dst, duration)
 
     def _cmd_save(self, args):
         file = input("File name >")
