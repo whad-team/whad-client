@@ -104,6 +104,7 @@ DOT15D4_COMMANDS = {
     Dot15d4Commands.DeleteSuperframe: 'DeleteSuperframe: can delete an existing superframe in TSCH mode',  
     Dot15d4Commands.SetChannelMap: 'SetChannelMap: can configure the enabled channels in TSCH mode', 
     Dot15d4Commands.SendInSlot: "SendInSlot: can transmit 802.15.4 packets on a time slot in TSCH mode",
+    Dot15d4Commands.SetNetworkKey: "SetNetworkKey: can configure Network Key in TSCH mode",
 }
 
 ESB_COMMANDS = {

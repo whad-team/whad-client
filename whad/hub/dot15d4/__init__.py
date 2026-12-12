@@ -46,7 +46,8 @@ class Commands:
     UpdateSuperframe        = 0x10
     DeleteSuperframe        = 0x11
     SetChannelMap           = 0x12
-    
+    SetNetworkKey           = 0x13
+
 class MitmRole:
     """Dot15d4 Mitm role
     """
@@ -880,11 +881,12 @@ from .address import SetNodeAddress
 from .mode import SniffMode, RouterMode, EndDeviceMode, CoordMode, EnergyDetectionMode, \
     JamMode, MitmMode, Start, Stop, Jammed, EnergyDetectionSample
 from .tsch import ConfigureTSCH, AddLink, DeleteLink, UpdateSuperframe, DeleteSuperframe, \
-    SetChannelMap
+    SetChannelMap, SetNetworkKey
 from .pdu import SendPdu, SendRawPdu, SendInSlotPdu, PduReceived, RawPduReceived,  \
     DiscoveredCommunication, RawPduReceivedV3, PduReceivedV3
 
 __all__ = [
+    'SetNetworkKey',
     'SetNodeAddress',
     'SniffMode',
     'RouterMode',
@@ -916,6 +918,6 @@ __all__ = [
     'NodeAddressType',
     'LinkType', 
     'LinkOptions',
-
+    ''
     'MitmRole'
 ]
