@@ -8,6 +8,7 @@ class SnifferConfiguration:
     Configuration for sniffing a Wireless Hart communication.
 
     :param channel: select the channel to sniff (c)
+    :param follow: follow the network TSCH (f)
     :param hide_adv: hide advertisements after first sync (ha)
     :param decrypt: indicate if decryption is enabled (d)
     :param join_key: provide join key (j)
@@ -19,6 +20,7 @@ class SnifferConfiguration:
 
     """
     channel : int = 11
+    follow : bool = False
     decrypt : bool = False
     hide_adv: bool = False
     join_key : bytes = field(
