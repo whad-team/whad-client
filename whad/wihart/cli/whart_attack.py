@@ -180,8 +180,11 @@ class WiHARTattackApp(CommandLineDeviceSink):
     def _cmd_join_key(self, args):
         key = input("Join key (hex) > ").strip()
         key = self.sniffer.decryptor.parse_key(key)
-        self.sniffer.add_join_key(key)
-        print("[+] Key stored !")
+        if key is None:
+            print("[-] Invalid key.")
+        else:
+            self.sniffer.add_join_key(key)
+            print("[+] Key stored !")
 
     def _cmd_mote(self, args):
         mote_id = int(input("Mote ID (hex) > "))
