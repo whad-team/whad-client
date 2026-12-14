@@ -199,8 +199,8 @@ class WiHARTattackApp(CommandLineDeviceSink):
 
     def _cmd_suspend(self, args):
         dst = int(input("Packet detination (hex) >"))
-        asn_to_start = int(input("ASN at which to suspend device(s) (hex) > "))
-        asn_to_resume = int(input("ASN at which to resume device(s) (hex) > "))
+        asn_to_start = int(input("ASN at which to suspend device(s) (decimal) > "))
+        asn_to_resume = int(input("ASN at which to resume device(s) (decimal) > "))
         print(f"[*] Injecting suspend command...")
         self._inject(self.injector.mass_de_authetication_packet, dst, asn_to_resume-asn_to_start, start_suspend=asn_to_start)
 
