@@ -208,6 +208,13 @@ class WiHARTattackApp(CommandLineDeviceSink):
         self._inject(self.injector.mass_de_authetication_packet, dst, asn_to_resume-asn_to_start, start_suspend=asn_to_start)
 
 
+    def _cmd_hart(self, args):
+        dst = int(input("Packet destination (hex) >"), 16)
+        cmd = int(input("Command number (decimal) > "))
+        payload = bytes.fromhex(input("msg payload (hex) > "))
+        self._inject(self.injector.send_wihart_command, dst, cmd, payload)
+
+
     def _cmd_network(self, args):
         print(self.sniffer.network)
 

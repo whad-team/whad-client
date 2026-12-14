@@ -60,6 +60,14 @@ class Injector(Dot15d4Injector):
             asn_to_send = (((current_asn + asn_offset) // sf.number_of_slots) + 1) * sf.number_of_slots + link.time_slot
         return asn_to_send
 
+    def send_wihart_command(self, dst:int, cmd:int, payload:bytes):
+        req = WirelessHart_Command_Request_Hdr(command_number=cmd, len=len(payload)) / payload
+        return self._send_wihart_frame(
+            dst=dst, commands=[req], spoofed_src=0x001, graph=0x001,
+            link_type=LinkType.BROADCAST, link_options=LinkOptions.RECEIVE,
+            is_broadcast_crypto=True, asn_offset=200, nwk_dest_addr=0xffff
+        )
+
     def _send_wihart_frame(
         self, 
         dst: int, 
