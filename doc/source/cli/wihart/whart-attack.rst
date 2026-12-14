@@ -176,6 +176,11 @@ deauth
 
 Injects a suspend command. Prompts for the target node and the suspend duration.
 
+suspend
+""""""
+
+Injects a suspend command. Prompts for the target node, the suspend start ASN and the suspend resume ASN.
+
 save
 """"
 
