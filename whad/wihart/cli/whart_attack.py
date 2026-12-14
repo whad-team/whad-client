@@ -187,7 +187,7 @@ class WiHARTattackApp(CommandLineDeviceSink):
             print("[+] Key stored !")
 
     def _cmd_mote(self, args):
-        mote_id = int(input("Mote ID (hex) > "))
+        mote_id = int(input("Mote ID (hex) > "), 16)
         print(f"[*] Synchronizing to mote {mote_id}...")
         self.sniffer.synchronize_to_mote(mote_id)
         print("[+] Synchronized.")
@@ -201,7 +201,7 @@ class WiHARTattackApp(CommandLineDeviceSink):
             print("[+] Enabled decryption.")
 
     def _cmd_suspend(self, args):
-        dst = int(input("Packet detination (hex) >"))
+        dst = int(input("Packet detination (hex) >"), 16)
         asn_to_start = int(input("ASN at which to suspend device(s) (decimal) > "))
         asn_to_resume = int(input("ASN at which to resume device(s) (decimal) > "))
         print(f"[*] Injecting suspend command...")
@@ -265,7 +265,7 @@ class WiHARTattackApp(CommandLineDeviceSink):
         self._inject(self.injector.send_keep_alive, 0x1, dst)
 
     def _cmd_deauth(self, args):
-        dst = int(input("Packet detination (hex) >"))
+        dst = int(input("Packet detination (hex) >"), 16)
         duration= int(input("Suspend duration >"))
         print("[*] Injecting suspend command...")
         self._inject(self.injector.mass_de_authetication_packet, dst, duration)
