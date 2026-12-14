@@ -186,6 +186,11 @@ save
 
 Saves the current network state to a file (prompts for the file name).
 
+hart
+""""
+
+Sends a WirelessHART command. Prompts for the destination,command number and the payload (hex). Enciphers the packet and sends it on a broadcast link.
+
 
 exit / quit
 """""""""""
