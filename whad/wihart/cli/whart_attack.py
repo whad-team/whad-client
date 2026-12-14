@@ -89,12 +89,15 @@ class WiHARTattackApp(CommandLineDeviceSink):
         self._show = False
         self._switch_lock = threading.Lock()   
         self._running = False
+        self._inject_request = threading.Event()
 
     def _inject(self, fn, *args, **kwargs):
         """Give the device to the injector to send a packet, then hand it back tp sniffer"""
+        self._inject_request.set()
         with self._switch_lock:
             self.dev.set_connector(self.injector)
             try:
+                self._inject_request.clear()
                 return fn(*args, **kwargs)
             except Exception as e :
                 self.error(f"Injection failed : {e}")
@@ -296,6 +299,9 @@ class WiHARTattackApp(CommandLineDeviceSink):
 
         try:
             while self._running:
+                if self._inject_request.is_set():
+                    sleep(0.05) 
+                    continue
                 with self._switch_lock:
                     if self.dev.connector is not self.sniffer:
                         continue
