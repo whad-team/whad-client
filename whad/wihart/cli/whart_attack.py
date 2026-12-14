@@ -183,6 +183,13 @@ class WiHARTattackApp(CommandLineDeviceSink):
         self.sniffer.add_join_key(key)
         print("[+] Key stored !")
 
+    def _cmd_mote(self, args):
+        mote_id = int(input("Mote ID (hex) > "))
+        print(f"[*] Synchronizing to mote {mote_id}...")
+        self.sniffer.synchronize_to_mote(mote_id)
+        print("[+] Synchronized.")
+
+
     def _cmd_decrypt(self, args):
         if self.sniffer.decrypt :
             print("[-] Already enabled functionnality.")

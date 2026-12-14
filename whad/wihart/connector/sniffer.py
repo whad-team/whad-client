@@ -44,6 +44,7 @@ class Sniffer(WirelessHart, EventsManager):
         self.__session_key_extractor = WirelessHartSessionKeyExtractor()
 
         self._synchronized = False
+        self._synchronize_to_mote = None
 
         # Check if device can perform sniffing
         if not self.can_sniff():
@@ -89,7 +90,24 @@ class Sniffer(WirelessHart, EventsManager):
                     if self.is_synchronized():
                         return channel
         return self.channel
-    
+
+    def synchronize_to_mote(self, mote_id:int):
+        """
+        Synchronize to a mote by listening to its advertisement packets and updating the sniffer's network state 
+        
+        :param mote_id: The ID of the mote to synchronize with.
+        :type mote_id: int
+        """
+        self._synchronize_to_mote = mote_id
+        while True:
+            for channel in range(11,26):
+                self.channel = channel
+                for packet in self.sniff(timeout=1):
+                    if WirelessHart_DataLink_Advertisement in packet:
+                        if packet.src_addr == mote_id:
+                            self.process_packet(packet)
+                            return
+        
     def _enable_sniffing(self):
         self._provision_keys_from_configuration()
         if self.configuration.follow:     
@@ -295,8 +313,10 @@ class Sniffer(WirelessHart, EventsManager):
                 pass
 
         elif WirelessHart_DataLink_Advertisement in packet:
-            if not self._synchronized:
+            if not self._synchronized or self._synchronize_to_mote is not None :
                 adv = packet[WirelessHart_DataLink_Advertisement]
+                if packet.src_addr == self._synchronize_to_mote:
+                    self._synchronize_to_mote = None
                 
                 if self.network is not None:
                     self.network.panid = packet.dest_panid

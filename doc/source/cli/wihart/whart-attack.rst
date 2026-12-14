@@ -155,6 +155,11 @@ ping
 
 Injects a ping request. Prompts for the target node, the graph id and the wait offset.
 
+mote
+""""
+
+Tries to listen for an advertisement from a specific mote. Useful for desynchronization attack.
+
 adv
 """
 
